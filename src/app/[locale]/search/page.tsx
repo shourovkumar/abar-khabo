@@ -1,6 +1,15 @@
 import { Suspense } from 'react';
 
-import { ArrowLeft, ArrowUpRight, MapPin, Search, Tags, Utensils } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Info,
+  MapPin,
+  Search,
+  Tags,
+  Utensils,
+  Wallet,
+} from 'lucide-react';
 
 import { getTranslations } from 'next-intl/server';
 
@@ -8,7 +17,7 @@ import { Link } from '@/i18n/navigation';
 
 import FoodSearch from '@/features/search/FoodSearch';
 
-import { getSearchInterpretation } from '@/features/search/search-utils';
+import { parseNaturalLanguageQuery } from '@/features/search/search-utils';
 
 import type { SearchItem, SearchItemType } from '@/features/search/search-data';
 
@@ -74,13 +83,13 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
 
   const selectedId = typeof queryParams.selected === 'string' ? queryParams.selected : '';
 
-  const interpretation = query
-    ? getSearchInterpretation(query)
-    : {
-        foods: [],
-        categories: [],
-        locations: [],
-      };
+  const parsedQuery = query ? parseNaturalLanguageQuery(query) : null;
+
+  const interpretation = parsedQuery ?? {
+    foods: [],
+    categories: [],
+    locations: [],
+  };
 
   function getLocalizedName(item: SearchItem) {
     return locale === 'bn' ? item.nameBn : item.nameEn;
@@ -102,8 +111,17 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
     return t('locationType');
   }
 
-  // Explicitly type this array before calling map().
-  // This prevents TypeScript from widening SearchItemType to string.
+  function renderDetectedItems(items: SearchItem[]) {
+    return items.map(item => (
+      <span
+        key={item.id}
+        className="inline-flex items-center rounded-full border border-[#dce5d9] bg-white px-3 py-2 text-xs font-semibold text-[#315b43]"
+      >
+        {getLocalizedName(item)}
+      </span>
+    ));
+  }
+
   const baseResultGroups: SearchResultGroup[] = [
     {
       type: 'food',
@@ -133,6 +151,12 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
   }));
 
   const totalResults = resultGroups.reduce((total, group) => total + group.items.length, 0);
+
+  const formattedBudget = parsedQuery?.budget
+    ? new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en-BD', {
+        maximumFractionDigits: 0,
+      }).format(parsedQuery.budget.maxAmount)
+    : null;
 
   return (
     <main className="min-h-screen bg-[#f7f8f5] pb-16">
@@ -173,8 +197,9 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
         </div>
       </section>
 
-      {/* SEARCH RESULTS */}
+      {/* SEARCH CONTENT */}
       <section className="section-container py-7">
+        {/* QUERY HEADING */}
         <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#a27a3e]">
@@ -205,7 +230,105 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
           )}
         </div>
 
-        {/* GROUPED RESULTS */}
+        {/* SMART QUERY INTERPRETATION */}
+        {parsedQuery && (
+          <section className="mb-9 overflow-hidden rounded-3xl border border-[#dfe7dc] bg-[#eff2ec]">
+            <div className="border-b border-[#dfe7dc] px-5 py-4 sm:px-6">
+              <div className="flex items-center gap-2">
+                <Search size={18} className="text-[#a27a3e]" />
+
+                <h3 className="font-bold text-[#19352e]">{t('queryUnderstanding')}</h3>
+              </div>
+            </div>
+
+            <div className="space-y-5 p-5 sm:p-6">
+              {/* DETECTED FOODS */}
+              {parsedQuery.foods.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-bold text-[#68776e]">{t('detectedFoods')}</p>
+
+                  <div className="flex flex-wrap gap-2">
+                    {renderDetectedItems(parsedQuery.foods)}
+                  </div>
+                </div>
+              )}
+
+              {/* DETECTED CATEGORIES */}
+              {parsedQuery.categories.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-bold text-[#68776e]">{t('detectedCategories')}</p>
+
+                  <div className="flex flex-wrap gap-2">
+                    {renderDetectedItems(parsedQuery.categories)}
+                  </div>
+                </div>
+              )}
+
+              {/* DETECTED LOCATIONS */}
+              {parsedQuery.locations.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-bold text-[#68776e]">{t('detectedLocations')}</p>
+
+                  <div className="flex flex-wrap gap-2">
+                    {renderDetectedItems(parsedQuery.locations)}
+                  </div>
+                </div>
+              )}
+
+              {/* DETECTED BUDGET */}
+              {parsedQuery.budget && formattedBudget && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5d5b7] bg-[#fffaf0] p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="grid size-10 place-items-center rounded-xl bg-[#f5ead6] text-[#926b32]">
+                      <Wallet size={19} />
+                    </span>
+
+                    <div>
+                      <p className="text-xs font-semibold text-[#806b4d]">{t('budgetLabel')}</p>
+
+                      <p className="mt-0.5 text-xs text-[#a18a67]">{parsedQuery.budget.currency}</p>
+                    </div>
+                  </div>
+
+                  <p className="text-2xl font-bold tabular-nums text-[#8a6026]">
+                    ৳{formattedBudget}
+                  </p>
+                </div>
+              )}
+
+              {/* UNRECOGNIZED TERMS */}
+              {parsedQuery.unrecognizedTerms.length > 0 && (
+                <div className="rounded-2xl border border-[#eadfca] bg-white/80 p-4">
+                  <p className="text-xs font-bold text-[#926b32]">{t('unrecognizedTerms')}</p>
+
+                  <p className="mt-2 text-xs leading-6 text-[#78877d]">
+                    {t('unrecognizedTermsNotice')}
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {parsedQuery.unrecognizedTerms.map(term => (
+                      <span
+                        key={term}
+                        className="rounded-lg bg-[#f5ead6] px-3 py-1.5 text-xs font-medium text-[#806b4d]"
+                      >
+                        {term}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* PARSER DISCLAIMER */}
+              <div className="flex items-start gap-2 border-t border-[#dfe7dc] pt-4 text-xs leading-6 text-[#738078]">
+                <Info size={16} className="mt-0.5 shrink-0 text-[#a27a3e]" />
+
+                <p>{parsedQuery.budget ? t('budgetDisclaimer') : t('parserNotice')}</p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* GROUPED SEARCH RESULTS */}
         {totalResults > 0 ? (
           <div className="space-y-10">
             {resultGroups

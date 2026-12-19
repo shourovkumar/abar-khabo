@@ -1,4 +1,14 @@
+import { DHAKA_AREA_ITEMS } from './dhaka-area-data';
 import { SEARCH_ITEMS, type SearchItem } from './search-data';
+
+const ALL_SEARCH_ITEMS: SearchItem[] = [...SEARCH_ITEMS, ...DHAKA_AREA_ITEMS];
+
+/**
+ * Convert Bengali numerals to English numerals.
+ */
+function convertBengaliDigits(value: string): string {
+  return value.replace(/[০-৯]/g, digit => String(digit.charCodeAt(0) - 0x09e6));
+}
 
 /**
  * Normalize text before searching.
@@ -17,8 +27,8 @@ export function normalizeSearchText(value: string): string {
 }
 
 /**
- * Common connecting and generic words that should not
- * independently create search results.
+ * Words that connect search terms but should not
+ * independently produce search results.
  */
 const SEARCH_STOP_WORDS = new Set(
   [
@@ -92,6 +102,7 @@ const SEARCH_STOP_WORDS = new Set(
     'পাশে',
     'আশেপাশে',
     'মধ্যে',
+    'ভিতরে',
     'টাকা',
     'টাকার',
     'খাবার',
@@ -110,9 +121,7 @@ const SEARCH_STOP_WORDS = new Set(
 );
 
 /**
- * Split a multi-word query into meaningful search tokens.
- *
- * The original query is preserved separately for full-phrase matching.
+ * Split a query into meaningful search tokens.
  */
 export function tokenizeSearchQuery(rawQuery: string): string[] {
   const rawTokens = rawQuery.normalize('NFKC').match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
@@ -127,14 +136,14 @@ export function tokenizeSearchQuery(rawQuery: string): string[] {
 }
 
 /**
- * Convert strings into Unicode code-point arrays.
+ * Convert a string into Unicode code points.
  */
 function toCharacters(value: string): string[] {
   return Array.from(value);
 }
 
 /**
- * Calculate Unicode-aware Levenshtein edit distance.
+ * Calculate Unicode-aware Levenshtein distance.
  */
 function levenshteinDistance(first: string, second: string): number {
   const firstChars = toCharacters(first);
@@ -169,7 +178,7 @@ function levenshteinDistance(first: string, second: string): number {
 }
 
 /**
- * Score a normalized query against one alias.
+ * Score one normalized query against one alias.
  */
 function scoreAlias(query: string, alias: string): number {
   const normalizedAlias = normalizeSearchText(alias);
@@ -178,22 +187,18 @@ function scoreAlias(query: string, alias: string): number {
     return 0;
   }
 
-  // Exact match.
   if (query === normalizedAlias) {
     return 100;
   }
 
-  // Prefix match.
   if (normalizedAlias.startsWith(query)) {
     return 92;
   }
 
-  // Partial match.
   if (normalizedAlias.includes(query)) {
     return 86;
   }
 
-  // Longer query containing a known alias.
   if (query.includes(normalizedAlias)) {
     return 74;
   }
@@ -201,7 +206,6 @@ function scoreAlias(query: string, alias: string): number {
   const queryLength = toCharacters(query).length;
   const aliasLength = toCharacters(normalizedAlias).length;
 
-  // Avoid fuzzy matching very short words.
   if (queryLength < 4 || aliasLength < 4) {
     return 0;
   }
@@ -231,10 +235,7 @@ type SearchItemScore = {
 };
 
 /**
- * Score a search item against the complete query and its tokens.
- *
- * Multi-word matching allows an item to match one or more
- * meaningful words in the query.
+ * Score one item against the full query and its tokens.
  */
 function scoreSearchItem(
   normalizedQuery: string,
@@ -244,18 +245,15 @@ function scoreSearchItem(
 ): SearchItemScore {
   const searchableValues = getSearchableValues(item);
 
-  // Try the complete query first.
   const fullQueryScore = Math.max(
     ...searchableValues.map(value => scoreAlias(normalizedQuery, value)),
   );
 
-  // Score every meaningful query token independently.
   const tokenScores = queryTokens.map(token =>
     Math.max(...searchableValues.map(value => scoreAlias(token, value))),
   );
 
   const matchedScores = tokenScores.filter(score => score >= 55);
-
   const matchedTokenCount = matchedScores.length;
 
   const averageTokenScore =
@@ -273,10 +271,8 @@ function scoreSearchItem(
     };
   }
 
-  // Reward items that match more meaningful query tokens.
   const coverageScore = (matchedTokenCount / queryTokens.length) * 100;
 
-  // Full-phrase matches remain highly relevant.
   const tokenScore = coverageScore * 0.7 + averageTokenScore * 0.3;
 
   return {
@@ -289,7 +285,10 @@ function scoreSearchItem(
 }
 
 /**
- * Return ranked search results.
+ * Get ranked suggestions.
+ *
+ * Supports Bangla, English, Banglish, aliases,
+ * partial matching and common spelling mistakes.
  */
 export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] {
   const normalizedQuery = normalizeSearchText(rawQuery);
@@ -309,28 +308,24 @@ export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] 
     location: 2,
   };
 
-  const rankedResults = SEARCH_ITEMS.map((item, index) => ({
+  const rankedResults = ALL_SEARCH_ITEMS.map((item, index) => ({
     item,
     ...scoreSearchItem(normalizedQuery, queryTokens, item, index),
   }))
     .filter(result => result.score >= 55)
     .sort((first, second) => {
-      // Prefer items matching more query tokens.
       if (second.matchedTokenCount !== first.matchedTokenCount) {
         return second.matchedTokenCount - first.matchedTokenCount;
       }
 
-      // Prefer full-phrase matches.
       if (second.fullQueryScore !== first.fullQueryScore) {
         return second.fullQueryScore - first.fullQueryScore;
       }
 
-      // Compare token matching quality.
       if (second.averageTokenScore !== first.averageTokenScore) {
         return second.averageTokenScore - first.averageTokenScore;
       }
 
-      // Food results appear before categories and locations on ties.
       const priorityDifference = priority[first.item.type] - priority[second.item.type];
 
       if (priorityDifference !== 0) {
@@ -344,21 +339,129 @@ export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] 
 }
 
 /**
- * Interpret matching entities by type.
- *
- * This is useful for showing detected food, category
- * and location separately on the results page.
+ * Separate matching results by type.
  */
 export function getSearchInterpretation(rawQuery: string): {
   foods: SearchItem[];
   categories: SearchItem[];
   locations: SearchItem[];
 } {
-  const matches = getSearchSuggestions(rawQuery, SEARCH_ITEMS.length);
+  const matches = getSearchSuggestions(rawQuery, ALL_SEARCH_ITEMS.length);
 
   return {
     foods: matches.filter(item => item.type === 'food'),
     categories: matches.filter(item => item.type === 'category'),
     locations: matches.filter(item => item.type === 'location'),
+  };
+}
+
+/**
+ * Supported budget constraint.
+ *
+ * This represents a maximum budget in Bangladeshi Taka.
+ * It does not confirm restaurant prices or availability.
+ */
+export type BudgetConstraint = {
+  maxAmount: number;
+  currency: 'BDT';
+  matchedText: string;
+};
+
+/**
+ * Extract maximum-budget expressions.
+ *
+ * Examples:
+ * "under 200"
+ * "under 200 taka"
+ * "200 takar moddhe"
+ * "200 tk er moddhe"
+ * "২০০ টাকার মধ্যে"
+ * "৳200 এর মধ্যে"
+ * "সর্বোচ্চ ৫০০ টাকা"
+ */
+function extractBudgetConstraint(query: string): BudgetConstraint | null {
+  const patterns = [
+    /(?:^|\b)(?:under|below|within|up\s+to|upto|less\s+than|at\s+most|max(?:imum)?|not\s+more\s+than|budget(?:\s+of)?)\s*(?:৳\s*)?(\d[\d,]*)\s*(?:taka(?:r)?|tk|bdt)?/i,
+
+    /(\d[\d,]*)\s*(?:taka(?:r)?|tk|bdt)\s*(?:er\s*)?(?:moddhe|modhhe|within|under|below|up\s+to|upto)/i,
+
+    /(\d[\d,]*)\s*(?:টাকা|টাকার)\s*(?:এর\s*)?(?:মধ্যে|ভিতরে|কম|নিচে|পর্যন্ত)/i,
+
+    /(?:৳|bdt)\s*(\d[\d,]*)\s*(?:এর\s*)?(?:মধ্যে|ভিতরে|কম|নিচে|পর্যন্ত)/i,
+
+    /(?:সর্বোচ্চ|অনূর্ধ্ব|বাজেট)\s*(?:৳\s*)?(\d[\d,]*)\s*(?:টাকা|টাকার)?/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = query.match(pattern);
+
+    if (!match?.[1]) {
+      continue;
+    }
+
+    const amount = Number(match[1].replace(/,/g, ''));
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      continue;
+    }
+
+    return {
+      maxAmount: amount,
+      currency: 'BDT',
+      matchedText: match[0].trim(),
+    };
+  }
+
+  return null;
+}
+
+export type ParsedSearchQuery = {
+  originalQuery: string;
+  cleanedQuery: string;
+  foods: SearchItem[];
+  categories: SearchItem[];
+  locations: SearchItem[];
+  budget: BudgetConstraint | null;
+  queryTokens: string[];
+  unrecognizedTerms: string[];
+};
+
+/**
+ * Parse a natural-language search query into structured criteria.
+ *
+ * This is dictionary-based interpretation, not AI or restaurant
+ * database search. Unrecognized terms are preserved for transparency.
+ */
+export function parseNaturalLanguageQuery(rawQuery: string): ParsedSearchQuery {
+  const preparedQuery = convertBengaliDigits(rawQuery.normalize('NFKC'));
+
+  const budget = extractBudgetConstraint(preparedQuery);
+
+  const cleanedQuery = budget
+    ? preparedQuery.replace(budget.matchedText, ' ').replace(/\s+/g, ' ').trim()
+    : preparedQuery.trim();
+
+  const queryTokens = tokenizeSearchQuery(cleanedQuery);
+  const interpretation = getSearchInterpretation(cleanedQuery);
+
+  const recognizedTokens = new Set(
+    queryTokens.filter(token =>
+      ALL_SEARCH_ITEMS.some(item =>
+        getSearchableValues(item).some(value => scoreAlias(token, value) >= 55),
+      ),
+    ),
+  );
+
+  const unrecognizedTerms = queryTokens.filter(token => !recognizedTokens.has(token));
+
+  return {
+    originalQuery: rawQuery,
+    cleanedQuery,
+    foods: interpretation.foods,
+    categories: interpretation.categories,
+    locations: interpretation.locations,
+    budget,
+    queryTokens,
+    unrecognizedTerms,
   };
 }

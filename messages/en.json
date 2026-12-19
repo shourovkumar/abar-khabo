@@ -106,7 +106,16 @@
     "emptyDescription": "Enter your favourite food in the search box above.",
     "backHome": "Back to Home",
     "exploreSection": "Explore",
-    "dictionaryNotice": "Results currently come from our initial food, category and location dictionary. Restaurant details, prices, reviews and additional information will be added in later development stages."
+    "dictionaryNotice": "Results currently come from our initial food, category and location dictionary. Restaurant details, prices, reviews and additional information will be added in later development stages.",
+    "queryUnderstanding": "What we understood from your search",
+    "detectedFoods": "Detected foods",
+    "detectedCategories": "Detected categories",
+    "detectedLocations": "Detected locations",
+    "budgetLabel": "Maximum budget",
+    "unrecognizedTerms": "Needs a closer look",
+    "unrecognizedTermsNotice": "These terms were not found in our current search dictionary:",
+    "parserNotice": "This interprets conditions from your query. It does not verify restaurant prices, distance or food availability.",
+    "budgetDisclaimer": "The budget was extracted from your query. It is not a confirmed restaurant price."
   },
   "Footer": {
     "description": "Bringing together the flavours of Bangladesh, food stories and real experiences from people.",
