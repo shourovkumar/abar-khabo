@@ -144,14 +144,14 @@ export default function HomePage() {
 
           <nav className="hidden items-center gap-6 lg:flex" aria-label="Main navigation">
             <Link
-              href="#categories"
+              href="/categories"
               className="text-sm font-semibold text-[#53665c] transition hover:text-[#a27a3e]"
             >
               {t('Navigation.explore')}
             </Link>
 
             <Link
-              href="#foods"
+              href="/foods"
               className="text-sm font-semibold text-[#53665c] transition hover:text-[#a27a3e]"
             >
               {t('Navigation.foods')}
@@ -176,7 +176,7 @@ export default function HomePage() {
             <LanguageSwitcher />
 
             <Link
-              href="#categories"
+              href="/foods"
               className="hidden min-h-10 items-center gap-2 rounded-full bg-[#153c32] px-5 text-sm font-semibold text-white transition hover:bg-[#245344] sm:inline-flex"
             >
               {t('Home.exploreFoods')}
@@ -247,29 +247,44 @@ export default function HomePage() {
           />
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {categories.map(category => (
-              <Link
-                key={category.key}
-                href="#foods"
-                className={`category-card group flex min-h-[165px] flex-col justify-between rounded-2xl border border-transparent p-4 sm:p-5 ${category.className}`}
-              >
-                <span className="text-4xl transition duration-200 group-hover:scale-110">
-                  {category.icon}
-                </span>
+            {categories.map(category => {
+              const categoryName = t(`Categories.${category.key}`);
 
-                <div>
-                  <h3 className="font-bold text-[#19352e]">{t(`Categories.${category.key}`)}</h3>
+              return (
+                <Link
+                  key={category.key}
+                  href={`/search?q=${encodeURIComponent(categoryName)}`}
+                  aria-label={`${categoryName} ${t('Navigation.explore')}`}
+                  className={`category-card group flex min-h-[165px] flex-col justify-between rounded-2xl border border-transparent p-4 sm:p-5 ${category.className}`}
+                >
+                  <span className="text-4xl transition duration-200 group-hover:scale-110">
+                    {category.icon}
+                  </span>
 
-                  <p className="mt-1 text-[11px] text-[#68776e]">
-                    {t(`Categories.${category.key}Subtitle`)}
-                  </p>
-                </div>
+                  <div>
+                    <h3 className="font-bold text-[#19352e]">{categoryName}</h3>
 
-                <span className="mt-3 flex justify-end text-[#46604f]">
-                  <ArrowUpRight size={17} />
-                </span>
-              </Link>
-            ))}
+                    <p className="mt-1 text-[11px] text-[#68776e]">
+                      {t(`Categories.${category.key}Subtitle`)}
+                    </p>
+                  </div>
+
+                  <span className="mt-3 flex justify-end text-[#46604f]">
+                    <ArrowUpRight size={17} />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="mt-7 flex justify-center">
+            <Link
+              href="/categories"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#dce5d9] bg-white px-6 text-sm font-bold text-[#315b43] transition hover:border-[#d8b16e] hover:bg-[#f8f7f2]"
+            >
+              {t('Navigation.explore')}
+              <ArrowRight size={16} />
+            </Link>
           </div>
         </section>
 
@@ -283,20 +298,40 @@ export default function HomePage() {
             />
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-              {foods.map(food => (
-                <FoodCard
-                  key={food.key}
-                  name={t(`Foods.${food.key}`)}
-                  category={t(`Foods.${food.key}Category`)}
-                  imageSrc={food.imageSrc}
-                  imageAlt={t(`Foods.${food.key}`)}
-                />
-              ))}
+              {foods.map(food => {
+                const foodName = t(`Foods.${food.key}`);
+
+                return (
+                  <Link
+                    key={food.key}
+                    href={`/search?q=${encodeURIComponent(foodName)}`}
+                    aria-label={`${foodName} ${t('Navigation.explore')}`}
+                    className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e7b86d]"
+                  >
+                    <FoodCard
+                      name={foodName}
+                      category={t(`Foods.${food.key}Category`)}
+                      imageSrc={food.imageSrc}
+                      imageAlt={foodName}
+                    />
+                  </Link>
+                );
+              })}
             </div>
 
             <p className="mt-5 text-center text-xs leading-6 text-[#89948c]">
               {t('Home.foodDataNote')}
             </p>
+
+            <div className="mt-7 flex justify-center">
+              <Link
+                href="/foods"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#153c32] px-6 text-sm font-bold text-white transition hover:bg-[#245344]"
+              >
+                {t('Navigation.foods')}
+                <ArrowRight size={16} />
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -309,28 +344,32 @@ export default function HomePage() {
           />
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {divisions.map(division => (
-              <Link
-                key={division.key}
-                href="#nearby"
-                className="group flex items-center gap-3 rounded-2xl border border-[#e5e9e2] bg-white p-4 transition hover:-translate-y-1 hover:border-[#d8b16e] hover:shadow-lg hover:shadow-[#19352e]/5"
-              >
-                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#eff2ec] text-2xl">
-                  {division.icon}
-                </span>
+            {divisions.map(division => {
+              const divisionName = t(`Divisions.${division.key}`);
 
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-bold text-[#19352e]">{t(`Divisions.${division.key}`)}</h3>
+              return (
+                <Link
+                  key={division.key}
+                  href="/districts"
+                  className="group flex items-center gap-3 rounded-2xl border border-[#e5e9e2] bg-white p-4 transition hover:-translate-y-1 hover:border-[#d8b16e] hover:shadow-lg hover:shadow-[#19352e]/5"
+                >
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#eff2ec] text-2xl">
+                    {division.icon}
+                  </span>
 
-                  <p className="text-xs text-[#859087]">{t('Home.divisionSuffix')}</p>
-                </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-bold text-[#19352e]">{divisionName}</h3>
 
-                <ArrowUpRight
-                  size={17}
-                  className="shrink-0 text-[#a27a3e] transition group-hover:-translate-y-1 group-hover:translate-x-1"
-                />
-              </Link>
-            ))}
+                    <p className="text-xs text-[#859087]">{t('Home.divisionSuffix')}</p>
+                  </div>
+
+                  <ArrowUpRight
+                    size={17}
+                    className="shrink-0 text-[#a27a3e] transition group-hover:-translate-y-1 group-hover:translate-x-1"
+                  />
+                </Link>
+              );
+            })}
           </div>
         </section>
 
@@ -353,7 +392,7 @@ export default function HomePage() {
                 </p>
 
                 <Link
-                  href="#districts"
+                  href="/districts"
                   className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#e7b86d] px-6 text-sm font-bold text-[#17392f] transition hover:bg-[#f1cb8e]"
                 >
                   {t('Home.exploreLocations')}
@@ -471,11 +510,11 @@ export default function HomePage() {
               <h3 className="font-bold text-[#e7b86d]">{t('Footer.explore')}</h3>
 
               <div className="mt-4 flex flex-col gap-3 text-sm text-white/75">
-                <Link href="#categories" className="hover:text-white">
+                <Link href="/categories" className="hover:text-white">
                   {t('Navigation.explore')}
                 </Link>
 
-                <Link href="#foods" className="hover:text-white">
+                <Link href="/foods" className="hover:text-white">
                   {t('Navigation.foods')}
                 </Link>
 
@@ -497,7 +536,7 @@ export default function HomePage() {
                   {t('Footer.about')}
                 </Link>
 
-                <Link href="#how-it-works" className="hover:text-white">
+                <Link href="/foods" className="hover:text-white">
                   {t('Footer.foodLovers')}
                 </Link>
 
@@ -532,7 +571,7 @@ export default function HomePage() {
             <span className="text-[10px] font-bold">{t('Navigation.home')}</span>
           </Link>
 
-          <Link href="#categories" className="flex flex-col items-center gap-1 py-2 text-[#78877d]">
+          <Link href="/categories" className="flex flex-col items-center gap-1 py-2 text-[#78877d]">
             <Compass size={21} />
 
             <span className="text-[10px] font-semibold">{t('Navigation.explore')}</span>
@@ -544,7 +583,7 @@ export default function HomePage() {
             <span className="text-[10px] font-semibold">{t('Navigation.nearby')}</span>
           </Link>
 
-          <Link href="#foods" className="flex flex-col items-center gap-1 py-2 text-[#78877d]">
+          <Link href="/foods" className="flex flex-col items-center gap-1 py-2 text-[#78877d]">
             <Heart size={21} />
 
             <span className="text-[10px] font-semibold">{t('Navigation.foods')}</span>
