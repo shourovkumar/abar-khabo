@@ -115,7 +115,23 @@
     "about": "About Abar Khabo",
     "foodLovers": "For Food Lovers",
     "business": "For Businesses",
+    "imageCredits": "Image Credits",
     "copyright": "Made with love in Bangladesh.",
     "tagline": "Find it. Try it. Crave it again."
+  },
+  "ImageCredits": {
+    "eyebrow": "Image Credits & Attributions",
+    "title": "With gratitude to the creators behind these images",
+    "description": "Find the photographers, original sources and license information for food images used on Abar Khabo.",
+    "intro": "This page recognises the original creators and sources of the images used in this project.",
+    "author": "Creator",
+    "originalFile": "Original file",
+    "license": "License",
+    "viewSource": "View original source",
+    "viewLicense": "View license",
+    "modificationsTitle": "Image usage and modifications",
+    "modifications": "The images are stored in JPEG format. Responsive image optimization and CSS cropping may be used on the website. No changes to the original image content are intended.",
+    "licenseNotice": "Please read and follow the terms of each license before reusing these images.",
+    "backHome": "Back to Home"
   }
 }

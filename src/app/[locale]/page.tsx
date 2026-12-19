@@ -504,6 +504,10 @@ export default function HomePage() {
                 <Link href="#how-it-works" className="hover:text-white">
                   {t('Footer.business')}
                 </Link>
+
+                <Link href="/image-credits" className="hover:text-white">
+                  {t('Footer.imageCredits')}
+                </Link>
               </div>
             </div>
           </div>
