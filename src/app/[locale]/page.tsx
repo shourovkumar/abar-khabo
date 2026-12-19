@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Store,
   Utensils,
 } from 'lucide-react';
 
@@ -20,63 +21,21 @@ import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
 import FoodSearch from '@/features/search/FoodSearch';
 
 const categories = [
-  {
-    key: 'biryani',
-    icon: '🍛',
-    className: 'bg-[#f6ead5]',
-  },
-  {
-    key: 'traditional',
-    icon: '🥘',
-    className: 'bg-[#e7eee5]',
-  },
-  {
-    key: 'street',
-    icon: '🥙',
-    className: 'bg-[#f8e9e5]',
-  },
-  {
-    key: 'fast',
-    icon: '🍔',
-    className: 'bg-[#eaebf7]',
-  },
-  {
-    key: 'dessert',
-    icon: '🍰',
-    className: 'bg-[#f2eaf2]',
-  },
-  {
-    key: 'seafood',
-    icon: '🐟',
-    className: 'bg-[#e5eef0]',
-  },
+  { key: 'biryani', icon: '🍛', className: 'bg-[#f6ead5]' },
+  { key: 'traditional', icon: '🥘', className: 'bg-[#e7eee5]' },
+  { key: 'street', icon: '🥙', className: 'bg-[#f8e9e5]' },
+  { key: 'fast', icon: '🍔', className: 'bg-[#eaebf7]' },
+  { key: 'dessert', icon: '🍰', className: 'bg-[#f2eaf2]' },
+  { key: 'seafood', icon: '🐟', className: 'bg-[#e5eef0]' },
 ] as const;
 
 const foods = [
-  {
-    key: 'kacchi',
-    imageSrc: '/images/foods/kacchi-biryani.jpg',
-  },
-  {
-    key: 'fuchka',
-    imageSrc: '/images/foods/fuchka.jpg',
-  },
-  {
-    key: 'kalaBhuna',
-    imageSrc: '/images/foods/kala-bhuna.jpg',
-  },
-  {
-    key: 'roshmalai',
-    imageSrc: '/images/foods/roshmalai.jpg',
-  },
-  {
-    key: 'tehari',
-    imageSrc: '/images/foods/tehari.jpg',
-  },
-  {
-    key: 'hilsa',
-    imageSrc: '/images/foods/ilish.jpg',
-  },
+  { key: 'kacchi', imageSrc: '/images/foods/kacchi-biryani.jpg' },
+  { key: 'fuchka', imageSrc: '/images/foods/fuchka.jpg' },
+  { key: 'kalaBhuna', imageSrc: '/images/foods/kala-bhuna.jpg' },
+  { key: 'roshmalai', imageSrc: '/images/foods/roshmalai.jpg' },
+  { key: 'tehari', imageSrc: '/images/foods/tehari.jpg' },
+  { key: 'hilsa', imageSrc: '/images/foods/ilish.jpg' },
 ] as const;
 
 const divisions = [
@@ -158,6 +117,13 @@ export default function HomePage() {
             </Link>
 
             <Link
+              href="/restaurants"
+              className="text-sm font-semibold text-[#53665c] transition hover:text-[#a27a3e]"
+            >
+              {t('Navigation.restaurants')}
+            </Link>
+
+            <Link
               href="#districts"
               className="text-sm font-semibold text-[#53665c] transition hover:text-[#a27a3e]"
             >
@@ -205,7 +171,6 @@ export default function HomePage() {
               <h1 className="text-balance text-4xl font-bold leading-[1.25] tracking-tight sm:text-5xl lg:text-7xl">
                 {t('Home.heroTitleLine1')}
                 <br />
-
                 <span className="text-[#e7b86d]">{t('Home.heroTitleLine2')}</span>
               </h1>
 
@@ -218,19 +183,16 @@ export default function HomePage() {
               <div className="mt-12 flex flex-wrap justify-center gap-8 sm:gap-14">
                 <div>
                   <p className="text-2xl font-bold text-[#e7b86d]">৬৪</p>
-
                   <p className="mt-1 text-xs text-white/70">{t('Home.districtStat')}</p>
                 </div>
 
                 <div>
                   <p className="text-2xl font-bold text-[#e7b86d]">২</p>
-
                   <p className="mt-1 text-xs text-white/70">{t('Home.languageStat')}</p>
                 </div>
 
                 <div>
                   <p className="text-2xl font-bold text-[#e7b86d]">Free</p>
-
                   <p className="mt-1 text-xs text-white/70">{t('Home.freeStat')}</p>
                 </div>
               </div>
@@ -263,7 +225,6 @@ export default function HomePage() {
 
                   <div>
                     <h3 className="font-bold text-[#19352e]">{categoryName}</h3>
-
                     <p className="mt-1 text-[11px] text-[#68776e]">
                       {t(`Categories.${category.key}Subtitle`)}
                     </p>
@@ -359,7 +320,6 @@ export default function HomePage() {
 
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold text-[#19352e]">{divisionName}</h3>
-
                     <p className="text-xs text-[#859087]">{t('Home.divisionSuffix')}</p>
                   </div>
 
@@ -404,7 +364,6 @@ export default function HomePage() {
                 <div className="grid size-[76%] place-items-center rounded-full border border-white/15 bg-white/5">
                   <div className="flex size-28 flex-col items-center justify-center rounded-3xl bg-[#e7b86d] text-[#17392f] shadow-2xl">
                     <MapPin size={36} />
-
                     <span className="mt-1 text-xs font-bold">{t('Navigation.nearby')}</span>
                   </div>
                 </div>
@@ -440,7 +399,6 @@ export default function HomePage() {
               </span>
 
               <h3 className="mt-5 text-lg font-bold">{t('Home.easyTitle')}</h3>
-
               <p className="mt-2 text-sm leading-7 text-[#68776e]">{t('Home.easyDescription')}</p>
             </div>
 
@@ -450,7 +408,6 @@ export default function HomePage() {
               </span>
 
               <h3 className="mt-5 text-lg font-bold">{t('Home.trustTitle')}</h3>
-
               <p className="mt-2 text-sm leading-7 text-[#68776e]">{t('Home.trustDescription')}</p>
             </div>
 
@@ -460,7 +417,6 @@ export default function HomePage() {
               </span>
 
               <h3 className="mt-5 text-lg font-bold">{t('Home.communityTitle')}</h3>
-
               <p className="mt-2 text-sm leading-7 text-[#68776e]">
                 {t('Home.communityDescription')}
               </p>
@@ -518,6 +474,10 @@ export default function HomePage() {
                   {t('Navigation.foods')}
                 </Link>
 
+                <Link href="/restaurants" className="hover:text-white">
+                  {t('Navigation.restaurants')}
+                </Link>
+
                 <Link href="#districts" className="hover:text-white">
                   {t('Navigation.districts')}
                 </Link>
@@ -553,7 +513,6 @@ export default function HomePage() {
 
           <div className="flex flex-col justify-between gap-3 border-t border-white/15 pt-6 text-xs text-white/60 sm:flex-row">
             <p>© 2026 Abar Khabo. {t('Footer.copyright')}</p>
-
             <p>{t('Footer.tagline')}</p>
           </div>
         </div>
@@ -564,28 +523,32 @@ export default function HomePage() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-[#e5e9e2] bg-white/95 px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
           <Link href="/" className="flex flex-col items-center gap-1 py-2 text-[#1c6548]">
             <Utensils size={21} />
-
             <span className="text-[10px] font-bold">{t('Navigation.home')}</span>
           </Link>
 
           <Link href="/categories" className="flex flex-col items-center gap-1 py-2 text-[#78877d]">
             <Compass size={21} />
-
             <span className="text-[10px] font-semibold">{t('Navigation.explore')}</span>
+          </Link>
+
+          <Link
+            href="/restaurants"
+            className="flex flex-col items-center gap-1 py-2 text-[#78877d]"
+          >
+            <Store size={21} />
+            <span className="text-[10px] font-semibold">{t('Navigation.restaurants')}</span>
           </Link>
 
           <Link href="#nearby" className="flex flex-col items-center gap-1 py-2 text-[#78877d]">
             <MapPin size={21} />
-
             <span className="text-[10px] font-semibold">{t('Navigation.nearby')}</span>
           </Link>
 
           <Link href="/foods" className="flex flex-col items-center gap-1 py-2 text-[#78877d]">
             <Heart size={21} />
-
             <span className="text-[10px] font-semibold">{t('Navigation.foods')}</span>
           </Link>
         </div>
