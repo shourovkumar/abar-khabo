@@ -277,7 +277,12 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
 
               {/* DETECTED BUDGET */}
               {parsedQuery.budget && formattedBudget && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5d5b7] bg-[#fffaf0] p-4">
+                <div
+                  data-budget-summary="true"
+                  data-budget-amount={parsedQuery.budget.maxAmount}
+                  data-budget-currency={parsedQuery.budget.currency}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e5d5b7] bg-[#fffaf0] p-4"
+                >
                   <div className="flex items-center gap-2">
                     <span className="grid size-10 place-items-center rounded-xl bg-[#f5ead6] text-[#926b32]">
                       <Wallet size={19} />
@@ -291,7 +296,7 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
                   </div>
 
                   <p className="text-2xl font-bold tabular-nums text-[#8a6026]">
-                    ৳{formattedBudget}
+                    {`৳${formattedBudget}`}
                   </p>
                 </div>
               )}
