@@ -8,9 +8,9 @@ import { Link } from '@/i18n/navigation';
 
 import FoodSearch from '@/features/search/FoodSearch';
 
-import { getSearchSuggestions } from '@/features/search/search-utils';
+import { getSearchInterpretation } from '@/features/search/search-utils';
 
-import type { SearchItem } from '@/features/search/search-data';
+import type { SearchItem, SearchItemType } from '@/features/search/search-data';
 
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
 
@@ -23,6 +23,12 @@ type SearchPageProps = {
     q?: string | string[];
     selected?: string | string[];
   }>;
+};
+
+type SearchResultGroup = {
+  type: SearchItemType;
+  title: string;
+  items: SearchItem[];
 };
 
 function SearchPageFallback() {
@@ -43,7 +49,7 @@ function SearchPageFallback() {
   );
 }
 
-function getResultIcon(type: SearchItem['type']) {
+function getResultIcon(type: SearchItemType) {
   if (type === 'location') {
     return <MapPin size={22} />;
   }
@@ -68,13 +74,13 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
 
   const selectedId = typeof queryParams.selected === 'string' ? queryParams.selected : '';
 
-  const matchedResults = query ? getSearchSuggestions(query, 50) : [];
-
-  const selectedResult = matchedResults.find(item => item.id === selectedId);
-
-  const results = selectedResult
-    ? [selectedResult, ...matchedResults.filter(item => item.id !== selectedId)]
-    : matchedResults;
+  const interpretation = query
+    ? getSearchInterpretation(query)
+    : {
+        foods: [],
+        categories: [],
+        locations: [],
+      };
 
   function getLocalizedName(item: SearchItem) {
     return locale === 'bn' ? item.nameBn : item.nameEn;
@@ -84,7 +90,7 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
     return locale === 'bn' ? item.subtitleBn : item.subtitleEn;
   }
 
-  function getTypeLabel(type: SearchItem['type']) {
+  function getTypeLabel(type: SearchItemType) {
     if (type === 'food') {
       return t('foodType');
     }
@@ -95,6 +101,38 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
 
     return t('locationType');
   }
+
+  // Explicitly type this array before calling map().
+  // This prevents TypeScript from widening SearchItemType to string.
+  const baseResultGroups: SearchResultGroup[] = [
+    {
+      type: 'food',
+      title: t('foodType'),
+      items: interpretation.foods,
+    },
+    {
+      type: 'category',
+      title: t('categoryType'),
+      items: interpretation.categories,
+    },
+    {
+      type: 'location',
+      title: t('locationType'),
+      items: interpretation.locations,
+    },
+  ];
+
+  const resultGroups: SearchResultGroup[] = baseResultGroups.map(group => ({
+    ...group,
+    items: [...group.items].sort((first, second) => {
+      if (first.id === selectedId) return -1;
+      if (second.id === selectedId) return 1;
+
+      return 0;
+    }),
+  }));
+
+  const totalResults = resultGroups.reduce((total, group) => total + group.items.length, 0);
 
   return (
     <main className="min-h-screen bg-[#f7f8f5] pb-16">
@@ -137,7 +175,7 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
 
       {/* SEARCH RESULTS */}
       <section className="section-container py-7">
-        <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#a27a3e]">
               {t('resultsHeading')}
@@ -150,7 +188,7 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
             {query && (
               <p className="mt-2 text-sm text-[#78877d]">
                 {t('matchingResults', {
-                  count: results.length,
+                  count: totalResults,
                 })}
               </p>
             )}
@@ -167,43 +205,75 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
           )}
         </div>
 
-        {/* RESULT CARDS */}
-        {results.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {results.map((item, index) => (
-              <article
-                key={item.id}
-                className={`rounded-2xl border bg-white p-4 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-[#19352e]/5 ${
-                  index === 0 && selectedResult ? 'border-[#d8b16e]' : 'border-[#e5e9e2]'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#edf1e9] text-[#315b43]">
-                    {getResultIcon(item.type)}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <span className="inline-flex rounded-full bg-[#f5ead6] px-2.5 py-1 text-[10px] font-semibold text-[#926b32]">
-                      {getTypeLabel(item.type)}
+        {/* GROUPED RESULTS */}
+        {totalResults > 0 ? (
+          <div className="space-y-10">
+            {resultGroups
+              .filter(group => group.items.length > 0)
+              .map(group => (
+                <section key={group.type} aria-labelledby={`search-group-${group.type}`}>
+                  <div className="mb-5 flex items-center gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e8eee5] text-[#315b43]">
+                      {getResultIcon(group.type)}
                     </span>
 
-                    <h3 className="mt-3 break-words font-bold text-[#19352e]">
-                      {getLocalizedName(item)}
-                    </h3>
+                    <div>
+                      <h3 id={`search-group-${group.type}`} className="font-bold text-[#19352e]">
+                        {group.title}
+                      </h3>
 
-                    <p className="mt-1 text-sm text-[#78877d]">{getLocalizedSubtitle(item)}</p>
+                      <p className="mt-0.5 text-xs text-[#89948c]">
+                        {group.items.length} {t('resultCount')}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <Link
-                  href={`/${item.href}`}
-                  className="mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#eff2ec] text-sm font-semibold text-[#315b43] transition hover:bg-[#e5ebdf]"
-                >
-                  {t('exploreSection')}
-                  <ArrowUpRight size={16} />
-                </Link>
-              </article>
-            ))}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {group.items.map(item => {
+                      const isSelected = item.id === selectedId;
+
+                      return (
+                        <article
+                          key={item.id}
+                          className={`rounded-2xl border bg-white p-4 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-[#19352e]/5 ${
+                            isSelected
+                              ? 'border-[#d8b16e] shadow-md shadow-[#19352e]/5'
+                              : 'border-[#e5e9e2]'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#edf1e9] text-[#315b43]">
+                              {getResultIcon(item.type)}
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <span className="inline-flex rounded-full bg-[#f5ead6] px-2.5 py-1 text-[10px] font-semibold text-[#926b32]">
+                                {getTypeLabel(item.type)}
+                              </span>
+
+                              <h4 className="mt-3 break-words font-bold text-[#19352e]">
+                                {getLocalizedName(item)}
+                              </h4>
+
+                              <p className="mt-1 text-sm text-[#78877d]">
+                                {getLocalizedSubtitle(item)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <Link
+                            href={`/${item.href}`}
+                            className="mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#eff2ec] text-sm font-semibold text-[#315b43] transition hover:bg-[#e5ebdf]"
+                          >
+                            {t('exploreSection')}
+                            <ArrowUpRight size={16} />
+                          </Link>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
           </div>
         ) : (
           <div className="rounded-3xl border border-dashed border-[#d9ded3] bg-white px-5 py-14 text-center">

@@ -2,51 +2,139 @@ import { SEARCH_ITEMS, type SearchItem } from './search-data';
 
 /**
  * Normalize text before searching.
- *
- * Examples:
- * "Kacchi Biryani" -> "kacchibiryani"
- * "কালা ভুনা" -> "কালাভুনা"
- * "ময়মনসিংহ" -> "ময়মনসিংহ"
- * "২০০ টাকা" -> "200টাকা"
  */
 export function normalizeSearchText(value: string): string {
-  return (
-    value
-      .normalize('NFKC')
-      .toLowerCase()
+  return value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u200B-\u200F\uFEFF]/g, '')
+    .replace(/\u09AF\u09BC/g, '\u09DF')
+    .replace(/\u09A1\u09BC/g, '\u09DC')
+    .replace(/\u09A2\u09BC/g, '\u09DD')
+    .replace(/[০-৯]/g, digit => String(digit.charCodeAt(0) - 0x09e6))
+    .replace(/[\s\p{P}\p{S}_]+/gu, '')
+    .trim();
+}
 
-      // Remove invisible Unicode characters.
-      .replace(/[\u200B-\u200F\uFEFF]/g, '')
+/**
+ * Common connecting and generic words that should not
+ * independently create search results.
+ */
+const SEARCH_STOP_WORDS = new Set(
+  [
+    // English
+    'a',
+    'an',
+    'the',
+    'in',
+    'at',
+    'near',
+    'nearby',
+    'around',
+    'to',
+    'for',
+    'of',
+    'and',
+    'or',
+    'with',
+    'from',
+    'under',
+    'below',
+    'within',
+    'between',
+    'on',
+    'where',
+    'find',
+    'show',
+    'search',
+    'food',
+    'foods',
+    'restaurant',
+    'restaurants',
+    'place',
+    'places',
+    'location',
+    'locations',
+    'district',
+    'districts',
+    'division',
+    'divisions',
 
-      // Normalize common Bengali Unicode letter variations.
-      .replace(/\u09AF\u09BC/g, '\u09DF')
-      .replace(/\u09A1\u09BC/g, '\u09DC')
-      .replace(/\u09A2\u09BC/g, '\u09DD')
+    // Banglish
+    'te',
+    'e',
+    'er',
+    'theke',
+    'kache',
+    'kachei',
+    'pashe',
+    'ashepashe',
+    'moddhe',
+    'modhhe',
+    'taka',
+    'takar',
+    'tk',
+    'takae',
+    'kothay',
+    'khujun',
+    'dekhao',
+    'jonno',
+    'bivag',
+    'jela',
 
-      // Convert Bengali digits to English digits.
-      .replace(/[০-৯]/g, digit => String(digit.charCodeAt(0) - 0x09e6))
+    // Bangla
+    'তে',
+    'এর',
+    'এ',
+    'থেকে',
+    'কাছে',
+    'কাছাকাছি',
+    'পাশে',
+    'আশেপাশে',
+    'মধ্যে',
+    'টাকা',
+    'টাকার',
+    'খাবার',
+    'খুঁজুন',
+    'দেখাও',
+    'কোথায়',
+    'কোথায়',
+    'আমার',
+    'জন্য',
+    'এবং',
+    'ও',
+    'বিভাগ',
+    'জেলা',
+    'জেলার',
+  ].map(normalizeSearchText),
+);
 
-      // Remove whitespace, punctuation and symbols.
-      .replace(/[\s\p{P}\p{S}_]+/gu, '')
-      .trim()
-  );
+/**
+ * Split a multi-word query into meaningful search tokens.
+ *
+ * The original query is preserved separately for full-phrase matching.
+ */
+export function tokenizeSearchQuery(rawQuery: string): string[] {
+  const rawTokens = rawQuery.normalize('NFKC').match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+  return [
+    ...new Set(
+      rawTokens
+        .map(normalizeSearchText)
+        .filter(token => token.length > 0 && !SEARCH_STOP_WORDS.has(token)),
+    ),
+  ];
 }
 
 /**
  * Convert strings into Unicode code-point arrays.
- *
- * This avoids treating UTF-16 surrogate pairs
- * as separate search characters.
  */
 function toCharacters(value: string): string[] {
   return Array.from(value);
 }
 
 /**
- * Calculate Levenshtein edit distance.
- *
- * Measures insertions, deletions and substitutions
- * between two Unicode character sequences.
+ * Calculate Unicode-aware Levenshtein edit distance.
  */
 function levenshteinDistance(first: string, second: string): number {
   const firstChars = toCharacters(first);
@@ -81,7 +169,7 @@ function levenshteinDistance(first: string, second: string): number {
 }
 
 /**
- * Score a normalized alias against a normalized query.
+ * Score a normalized query against one alias.
  */
 function scoreAlias(query: string, alias: string): number {
   const normalizedAlias = normalizeSearchText(alias);
@@ -105,16 +193,15 @@ function scoreAlias(query: string, alias: string): number {
     return 86;
   }
 
-  // The query contains a complete food, category or location name.
-  // Useful for phrases such as "burger near me".
+  // Longer query containing a known alias.
   if (query.includes(normalizedAlias)) {
     return 74;
   }
 
-  // Avoid fuzzy matching very short queries.
   const queryLength = toCharacters(query).length;
   const aliasLength = toCharacters(normalizedAlias).length;
 
+  // Avoid fuzzy matching very short words.
   if (queryLength < 4 || aliasLength < 4) {
     return 0;
   }
@@ -131,37 +218,84 @@ function scoreAlias(query: string, alias: string): number {
   return 0;
 }
 
-/**
- * Calculate the best matching score for a search item.
- */
-function scoreSearchItem(query: string, item: SearchItem): number {
-  const searchableValues = [
-    item.nameBn,
-    item.nameEn,
-    item.subtitleBn,
-    item.subtitleEn,
-    ...item.aliases,
-  ];
+function getSearchableValues(item: SearchItem): string[] {
+  return [item.nameBn, item.nameEn, item.subtitleBn, item.subtitleEn, ...item.aliases];
+}
 
-  return Math.max(...searchableValues.map(value => scoreAlias(query, value)));
+type SearchItemScore = {
+  score: number;
+  matchedTokenCount: number;
+  averageTokenScore: number;
+  fullQueryScore: number;
+  originalIndex: number;
+};
+
+/**
+ * Score a search item against the complete query and its tokens.
+ *
+ * Multi-word matching allows an item to match one or more
+ * meaningful words in the query.
+ */
+function scoreSearchItem(
+  normalizedQuery: string,
+  queryTokens: string[],
+  item: SearchItem,
+  originalIndex: number,
+): SearchItemScore {
+  const searchableValues = getSearchableValues(item);
+
+  // Try the complete query first.
+  const fullQueryScore = Math.max(
+    ...searchableValues.map(value => scoreAlias(normalizedQuery, value)),
+  );
+
+  // Score every meaningful query token independently.
+  const tokenScores = queryTokens.map(token =>
+    Math.max(...searchableValues.map(value => scoreAlias(token, value))),
+  );
+
+  const matchedScores = tokenScores.filter(score => score >= 55);
+
+  const matchedTokenCount = matchedScores.length;
+
+  const averageTokenScore =
+    matchedTokenCount > 0
+      ? matchedScores.reduce((total, score) => total + score, 0) / matchedTokenCount
+      : 0;
+
+  if (matchedTokenCount === 0) {
+    return {
+      score: fullQueryScore,
+      matchedTokenCount: 0,
+      averageTokenScore: 0,
+      fullQueryScore,
+      originalIndex,
+    };
+  }
+
+  // Reward items that match more meaningful query tokens.
+  const coverageScore = (matchedTokenCount / queryTokens.length) * 100;
+
+  // Full-phrase matches remain highly relevant.
+  const tokenScore = coverageScore * 0.7 + averageTokenScore * 0.3;
+
+  return {
+    score: Math.max(fullQueryScore, tokenScore),
+    matchedTokenCount,
+    averageTokenScore,
+    fullQueryScore,
+    originalIndex,
+  };
 }
 
 /**
- * Get ranked search suggestions.
- *
- * Supports:
- * - Bangla
- * - English
- * - Banglish aliases
- * - Common Bengali Unicode variations
- * - Bengali and English numerals
- * - Partial words
- * - Common spelling mistakes
+ * Return ranked search results.
  */
 export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] {
-  const query = normalizeSearchText(rawQuery);
+  const normalizedQuery = normalizeSearchText(rawQuery);
+  const queryTokens = tokenizeSearchQuery(rawQuery);
 
-  if (query.length === 0) {
+  if (!normalizedQuery || queryTokens.length === 0) {
     return [];
   }
 
@@ -177,23 +311,54 @@ export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] 
 
   const rankedResults = SEARCH_ITEMS.map((item, index) => ({
     item,
-    index,
-    score: scoreSearchItem(query, item),
+    ...scoreSearchItem(normalizedQuery, queryTokens, item, index),
   }))
     .filter(result => result.score >= 55)
     .sort((first, second) => {
-      if (second.score !== first.score) {
-        return second.score - first.score;
+      // Prefer items matching more query tokens.
+      if (second.matchedTokenCount !== first.matchedTokenCount) {
+        return second.matchedTokenCount - first.matchedTokenCount;
       }
 
+      // Prefer full-phrase matches.
+      if (second.fullQueryScore !== first.fullQueryScore) {
+        return second.fullQueryScore - first.fullQueryScore;
+      }
+
+      // Compare token matching quality.
+      if (second.averageTokenScore !== first.averageTokenScore) {
+        return second.averageTokenScore - first.averageTokenScore;
+      }
+
+      // Food results appear before categories and locations on ties.
       const priorityDifference = priority[first.item.type] - priority[second.item.type];
 
       if (priorityDifference !== 0) {
         return priorityDifference;
       }
 
-      return first.index - second.index;
+      return first.originalIndex - second.originalIndex;
     });
 
   return rankedResults.slice(0, limit).map(result => result.item);
+}
+
+/**
+ * Interpret matching entities by type.
+ *
+ * This is useful for showing detected food, category
+ * and location separately on the results page.
+ */
+export function getSearchInterpretation(rawQuery: string): {
+  foods: SearchItem[];
+  categories: SearchItem[];
+  locations: SearchItem[];
+} {
+  const matches = getSearchSuggestions(rawQuery, SEARCH_ITEMS.length);
+
+  return {
+    foods: matches.filter(item => item.type === 'food'),
+    categories: matches.filter(item => item.type === 'category'),
+    locations: matches.filter(item => item.type === 'location'),
+  };
 }
