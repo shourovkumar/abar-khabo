@@ -285,6 +285,32 @@ function scoreSearchItem(
 }
 
 /**
+ * Rank locations by geographic specificity.
+ *
+ * Priority:
+ * 3 = Area / neighbourhood
+ * 2 = District
+ * 1 = Division
+ *
+ * This only resolves ties between location results.
+ */
+function getLocationSpecificity(item: SearchItem): number {
+  if (item.type !== 'location') {
+    return 0;
+  }
+
+  if (item.subtitleEn.startsWith('Area in ')) {
+    return 3;
+  }
+
+  if (item.subtitleEn === 'Bangladesh Division') {
+    return 1;
+  }
+
+  return 2;
+}
+
+/**
  * Get ranked suggestions.
  *
  * Supports Bangla, English, Banglish, aliases,
@@ -330,6 +356,17 @@ export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] 
 
       if (priorityDifference !== 0) {
         return priorityDifference;
+      }
+
+      // When location results have equal search scores,
+      // show the more specific geographic result first.
+      if (first.item.type === 'location' && second.item.type === 'location') {
+        const specificityDifference =
+          getLocationSpecificity(second.item) - getLocationSpecificity(first.item);
+
+        if (specificityDifference !== 0) {
+          return specificityDifference;
+        }
       }
 
       return first.originalIndex - second.originalIndex;
