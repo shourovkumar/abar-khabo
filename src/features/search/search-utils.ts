@@ -1,44 +1,75 @@
 import { SEARCH_ITEMS, type SearchItem } from './search-data';
 
 /**
- * Normalize user input and aliases.
+ * Normalize text before searching.
  *
  * Examples:
  * "Kacchi Biryani" -> "kacchibiryani"
  * "কালা ভুনা" -> "কালাভুনা"
+ * "ময়মনসিংহ" -> "ময়মনসিংহ"
+ * "২০০ টাকা" -> "200টাকা"
  */
 export function normalizeSearchText(value: string): string {
-  return value
-    .normalize('NFKC')
-    .toLocaleLowerCase()
-    .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/[\s\p{P}\p{S}_]+/gu, '')
-    .trim();
+  return (
+    value
+      .normalize('NFKC')
+      .toLowerCase()
+
+      // Remove invisible Unicode characters.
+      .replace(/[\u200B-\u200F\uFEFF]/g, '')
+
+      // Normalize common Bengali Unicode letter variations.
+      .replace(/\u09AF\u09BC/g, '\u09DF')
+      .replace(/\u09A1\u09BC/g, '\u09DC')
+      .replace(/\u09A2\u09BC/g, '\u09DD')
+
+      // Convert Bengali digits to English digits.
+      .replace(/[০-৯]/g, digit => String(digit.charCodeAt(0) - 0x09e6))
+
+      // Remove whitespace, punctuation and symbols.
+      .replace(/[\s\p{P}\p{S}_]+/gu, '')
+      .trim()
+  );
+}
+
+/**
+ * Convert strings into Unicode code-point arrays.
+ *
+ * This avoids treating UTF-16 surrogate pairs
+ * as separate search characters.
+ */
+function toCharacters(value: string): string[] {
+  return Array.from(value);
 }
 
 /**
  * Calculate Levenshtein edit distance.
  *
- * Measures how many character insertions,
- * deletions, or substitutions are needed.
+ * Measures insertions, deletions and substitutions
+ * between two Unicode character sequences.
  */
 function levenshteinDistance(first: string, second: string): number {
-  if (first === second) return 0;
+  const firstChars = toCharacters(first);
+  const secondChars = toCharacters(second);
 
-  if (first.length === 0) return second.length;
+  if (firstChars.length === 0) {
+    return secondChars.length;
+  }
 
-  if (second.length === 0) return first.length;
+  if (secondChars.length === 0) {
+    return firstChars.length;
+  }
 
-  let previousRow = Array.from({ length: second.length + 1 }, (_, index) => index);
+  let previousRow = Array.from({ length: secondChars.length + 1 }, (_, index) => index);
 
-  for (let i = 0; i < first.length; i++) {
+  for (let i = 0; i < firstChars.length; i++) {
     const currentRow: number[] = [i + 1];
 
-    for (let j = 0; j < second.length; j++) {
+    for (let j = 0; j < secondChars.length; j++) {
       const insertion = currentRow[j] + 1;
       const deletion = previousRow[j + 1] + 1;
 
-      const substitution = previousRow[j] + (first[i] === second[j] ? 0 : 1);
+      const substitution = previousRow[j] + (firstChars[i] === secondChars[j] ? 0 : 1);
 
       currentRow.push(Math.min(insertion, deletion, substitution));
     }
@@ -46,11 +77,11 @@ function levenshteinDistance(first: string, second: string): number {
     previousRow = currentRow;
   }
 
-  return previousRow[second.length];
+  return previousRow[secondChars.length];
 }
 
 /**
- * Score a single alias against the user query.
+ * Score a normalized alias against a normalized query.
  */
 function scoreAlias(query: string, alias: string): number {
   const normalizedAlias = normalizeSearchText(alias);
@@ -59,34 +90,37 @@ function scoreAlias(query: string, alias: string): number {
     return 0;
   }
 
-  // Exact match
+  // Exact match.
   if (query === normalizedAlias) {
     return 100;
   }
 
-  // Prefix match
+  // Prefix match.
   if (normalizedAlias.startsWith(query)) {
     return 92;
   }
 
-  // Partial match
+  // Partial match.
   if (normalizedAlias.includes(query)) {
     return 86;
   }
 
-  // User typed a longer version of an alias.
+  // The query contains a complete food, category or location name.
+  // Useful for phrases such as "burger near me".
   if (query.includes(normalizedAlias)) {
     return 74;
   }
 
-  // Fuzzy matching should not run for very short queries.
-  if (query.length < 4 || normalizedAlias.length < 4) {
+  // Avoid fuzzy matching very short queries.
+  const queryLength = toCharacters(query).length;
+  const aliasLength = toCharacters(normalizedAlias).length;
+
+  if (queryLength < 4 || aliasLength < 4) {
     return 0;
   }
 
   const distance = levenshteinDistance(query, normalizedAlias);
-
-  const maxLength = Math.max(query.length, normalizedAlias.length);
+  const maxLength = Math.max(queryLength, aliasLength);
 
   const allowedDistance = maxLength <= 5 ? 1 : maxLength <= 9 ? 2 : 3;
 
@@ -98,7 +132,7 @@ function scoreAlias(query: string, alias: string): number {
 }
 
 /**
- * Calculate the best matching score for an item.
+ * Calculate the best matching score for a search item.
  */
 function scoreSearchItem(query: string, item: SearchItem): number {
   const searchableValues = [
@@ -113,14 +147,16 @@ function scoreSearchItem(query: string, item: SearchItem): number {
 }
 
 /**
- * Get matching suggestions.
+ * Get ranked search suggestions.
  *
- * Search supports:
+ * Supports:
  * - Bangla
  * - English
  * - Banglish aliases
- * - Common spelling mistakes
+ * - Common Bengali Unicode variations
+ * - Bengali and English numerals
  * - Partial words
+ * - Common spelling mistakes
  */
 export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] {
   const query = normalizeSearchText(rawQuery);
@@ -133,8 +169,15 @@ export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] 
     return [];
   }
 
-  const rankedResults = SEARCH_ITEMS.map(item => ({
+  const priority: Record<SearchItem['type'], number> = {
+    food: 0,
+    category: 1,
+    location: 2,
+  };
+
+  const rankedResults = SEARCH_ITEMS.map((item, index) => ({
     item,
+    index,
     score: scoreSearchItem(query, item),
   }))
     .filter(result => result.score >= 55)
@@ -143,15 +186,13 @@ export function getSearchSuggestions(rawQuery: string, limit = 8): SearchItem[] 
         return second.score - first.score;
       }
 
-      // When scores tie, show foods before categories
-      // and locations.
-      const priority = {
-        food: 0,
-        category: 1,
-        location: 2,
-      };
+      const priorityDifference = priority[first.item.type] - priority[second.item.type];
 
-      return priority[first.item.type] - priority[second.item.type];
+      if (priorityDifference !== 0) {
+        return priorityDifference;
+      }
+
+      return first.index - second.index;
     });
 
   return rankedResults.slice(0, limit).map(result => result.item);
