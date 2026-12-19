@@ -15,6 +15,7 @@ import {
   Utensils,
 } from 'lucide-react';
 
+import FoodCard from '@/components/food/FoodCard';
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
 import FoodSearch from '@/features/search/FoodSearch';
 
@@ -54,33 +55,27 @@ const categories = [
 const foods = [
   {
     key: 'kacchi',
-    icon: '🍛',
-    className: 'bg-[#f6ead5]',
+    imageSrc: '/images/foods/kacchi-biryani.jpg',
   },
   {
     key: 'fuchka',
-    icon: '🥣',
-    className: 'bg-[#f7e8e5]',
+    imageSrc: '/images/foods/fuchka.jpg',
   },
   {
     key: 'kalaBhuna',
-    icon: '🥘',
-    className: 'bg-[#e8eee4]',
+    imageSrc: '/images/foods/kala-bhuna.jpg',
   },
   {
     key: 'roshmalai',
-    icon: '🍮',
-    className: 'bg-[#f1eaf2]',
+    imageSrc: '/images/foods/roshmalai.jpg',
   },
   {
     key: 'tehari',
-    icon: '🍚',
-    className: 'bg-[#f4ecda]',
+    imageSrc: '/images/foods/tehari.jpg',
   },
   {
     key: 'hilsa',
-    icon: '🐟',
-    className: 'bg-[#e4eef0]',
+    imageSrc: '/images/foods/ilish.jpg',
   },
 ] as const;
 
@@ -287,28 +282,15 @@ export default function HomePage() {
               subtitle={t('Home.foodsDescription')}
             />
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {foods.map(food => (
-                <article
+                <FoodCard
                   key={food.key}
-                  className="food-card overflow-hidden rounded-2xl border border-[#e5e9e2] bg-white"
-                >
-                  <div className={`food-visual aspect-square ${food.className}`}>
-                    <span className="relative z-10 text-6xl transition duration-300 hover:scale-110 sm:text-7xl">
-                      {food.icon}
-                    </span>
-                  </div>
-
-                  <div className="p-3 sm:p-4">
-                    <h3 className="text-sm font-bold text-[#19352e] sm:text-base">
-                      {t(`Foods.${food.key}`)}
-                    </h3>
-
-                    <p className="mt-3 text-[10px] font-semibold text-[#a27a3e]">
-                      {t(`Foods.${food.key}Category`)}
-                    </p>
-                  </div>
-                </article>
+                  name={t(`Foods.${food.key}`)}
+                  category={t(`Foods.${food.key}Category`)}
+                  imageSrc={food.imageSrc}
+                  imageAlt={t(`Foods.${food.key}`)}
+                />
               ))}
             </div>
 
