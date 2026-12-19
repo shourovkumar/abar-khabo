@@ -45,12 +45,30 @@ const FOOD_EMOJIS: Record<string, string> = {
 };
 
 const CATEGORY_VISUALS: Record<string, { icon: string; background: string }> = {
-  'biryani-category': { icon: '🍛', background: 'bg-[#f6ead5]' },
-  'traditional-food-category': { icon: '🥘', background: 'bg-[#e7eee5]' },
-  'street-food-category': { icon: '🥙', background: 'bg-[#f8e9e5]' },
-  'fast-food-category': { icon: '🍔', background: 'bg-[#eaebf7]' },
-  'dessert-category': { icon: '🍰', background: 'bg-[#f2eaf2]' },
-  'seafood-category': { icon: '🐟', background: 'bg-[#e5eef0]' },
+  'biryani-category': {
+    icon: '🍛',
+    background: 'bg-[#f6ead5]',
+  },
+  'traditional-food-category': {
+    icon: '🥘',
+    background: 'bg-[#e7eee5]',
+  },
+  'street-food-category': {
+    icon: '🥙',
+    background: 'bg-[#f8e9e5]',
+  },
+  'fast-food-category': {
+    icon: '🍔',
+    background: 'bg-[#eaebf7]',
+  },
+  'dessert-category': {
+    icon: '🍰',
+    background: 'bg-[#f2eaf2]',
+  },
+  'seafood-category': {
+    icon: '🐟',
+    background: 'bg-[#e5eef0]',
+  },
 };
 
 function getLocalizedName(item: SearchItem, locale: string) {
@@ -72,6 +90,7 @@ function DirectoryCard({
 }) {
   const name = getLocalizedName(item, locale);
   const subtitle = getLocalizedSubtitle(item, locale);
+
   const imageSrc = item.type === 'food' ? FOOD_IMAGES[item.id] : undefined;
 
   const categoryVisual = CATEGORY_VISUALS[item.id];
@@ -81,6 +100,9 @@ function DirectoryCard({
 
   const placeholderBackground =
     item.type === 'category' ? categoryVisual?.background : 'bg-[#eff2ec]';
+
+  const destination =
+    item.type === 'food' ? `/foods/${item.id}` : `/search?q=${encodeURIComponent(name)}`;
 
   return (
     <article className="group overflow-hidden rounded-2xl border border-[#e5e9e2] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#d8b16e] hover:shadow-xl hover:shadow-[#19352e]/10">
@@ -122,7 +144,7 @@ function DirectoryCard({
         <p className="mt-1 text-xs text-[#78877d]">{subtitle}</p>
 
         <Link
-          href={`/search?q=${encodeURIComponent(name)}`}
+          href={destination}
           className="mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#eff2ec] px-3 text-sm font-semibold text-[#315b43] transition hover:bg-[#e5ebdf] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a27a3e]"
         >
           {actionLabel}
@@ -193,6 +215,7 @@ export default function DiscoveryDirectory({
         </div>
       </section>
 
+      {/* DIRECTORY CARDS */}
       <section className="section-container py-7">
         {items.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -207,6 +230,7 @@ export default function DiscoveryDirectory({
         )}
       </section>
 
+      {/* NOTICE */}
       <section className="section-container mt-5">
         <div className="flex items-start gap-3 rounded-2xl bg-[#edf1e9] p-4">
           <Search size={19} className="mt-0.5 shrink-0 text-[#315b43]" />
