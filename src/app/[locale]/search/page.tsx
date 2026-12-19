@@ -1,0 +1,251 @@
+import { Suspense } from 'react';
+
+import { ArrowLeft, ArrowUpRight, MapPin, Search, Tags, Utensils } from 'lucide-react';
+
+import { getTranslations } from 'next-intl/server';
+
+import { Link } from '@/i18n/navigation';
+
+import FoodSearch from '@/features/search/FoodSearch';
+
+import { getSearchSuggestions } from '@/features/search/search-utils';
+
+import type { SearchItem } from '@/features/search/search-data';
+
+import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
+
+type SearchPageProps = {
+  params: Promise<{
+    locale: string;
+  }>;
+
+  searchParams: Promise<{
+    q?: string | string[];
+    selected?: string | string[];
+  }>;
+};
+
+function SearchPageFallback() {
+  return (
+    <main className="min-h-screen bg-[#f7f8f5] px-4 py-12">
+      <div className="mx-auto max-w-5xl animate-pulse">
+        <div className="h-64 rounded-3xl bg-[#153c32]/10" />
+
+        <div className="mt-10 h-8 w-64 rounded-lg bg-[#e5e9e2]" />
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="h-36 rounded-2xl bg-white" />
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function getResultIcon(type: SearchItem['type']) {
+  if (type === 'location') {
+    return <MapPin size={22} />;
+  }
+
+  if (type === 'category') {
+    return <Tags size={22} />;
+  }
+
+  return <Utensils size={22} />;
+}
+
+async function SearchResults({ params, searchParams }: SearchPageProps) {
+  const { locale } = await params;
+  const queryParams = await searchParams;
+
+  const t = await getTranslations({
+    locale,
+    namespace: 'Search',
+  });
+
+  const query = typeof queryParams.q === 'string' ? queryParams.q.trim() : '';
+
+  const selectedId = typeof queryParams.selected === 'string' ? queryParams.selected : '';
+
+  const matchedResults = query ? getSearchSuggestions(query, 50) : [];
+
+  const selectedResult = matchedResults.find(item => item.id === selectedId);
+
+  const results = selectedResult
+    ? [selectedResult, ...matchedResults.filter(item => item.id !== selectedId)]
+    : matchedResults;
+
+  function getLocalizedName(item: SearchItem) {
+    return locale === 'bn' ? item.nameBn : item.nameEn;
+  }
+
+  function getLocalizedSubtitle(item: SearchItem) {
+    return locale === 'bn' ? item.subtitleBn : item.subtitleEn;
+  }
+
+  function getTypeLabel(type: SearchItem['type']) {
+    if (type === 'food') {
+      return t('foodType');
+    }
+
+    if (type === 'category') {
+      return t('categoryType');
+    }
+
+    return t('locationType');
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f7f8f5] pb-16">
+      {/* SEARCH HEADER */}
+      <section className="px-4 pb-8 pt-5 sm:px-6 sm:pt-8">
+        <div className="hero-surface hero-decoration relative mx-auto max-w-[1200px] overflow-hidden rounded-[28px] px-5 py-9 text-white sm:rounded-[36px] sm:px-10 sm:py-12">
+          <div className="relative z-10">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <Link
+                href="/"
+                className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-white/85 transition hover:text-[#e7b86d]"
+              >
+                <ArrowLeft size={18} />
+                {t('backHome')}
+              </Link>
+
+              <div className="flex items-center gap-2">
+                <LanguageSwitcher />
+
+                <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#e7b86d]">
+                  Abar Khabo
+                </span>
+              </div>
+            </div>
+
+            <div className="mx-auto mt-9 max-w-3xl text-center">
+              <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-white/10 text-[#e7b86d]">
+                <Search size={24} />
+              </div>
+
+              <h1 className="mt-5 text-3xl font-bold sm:text-4xl">{t('title')}</h1>
+
+              <p className="mt-3 text-sm leading-7 text-white/75">{t('description')}</p>
+
+              <FoodSearch />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SEARCH RESULTS */}
+      <section className="section-container py-7">
+        <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#a27a3e]">
+              {t('resultsHeading')}
+            </p>
+
+            <h2 className="mt-2 break-words text-2xl font-bold text-[#19352e] sm:text-3xl">
+              {query ? t('queryResults', { query }) : t('emptyTitle')}
+            </h2>
+
+            {query && (
+              <p className="mt-2 text-sm text-[#78877d]">
+                {t('matchingResults', {
+                  count: results.length,
+                })}
+              </p>
+            )}
+          </div>
+
+          {query && (
+            <Link
+              href="/search"
+              className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#315b43] transition hover:text-[#a27a3e]"
+            >
+              <Search size={16} />
+              {t('clearSearch')}
+            </Link>
+          )}
+        </div>
+
+        {/* RESULT CARDS */}
+        {results.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {results.map((item, index) => (
+              <article
+                key={item.id}
+                className={`rounded-2xl border bg-white p-4 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-[#19352e]/5 ${
+                  index === 0 && selectedResult ? 'border-[#d8b16e]' : 'border-[#e5e9e2]'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#edf1e9] text-[#315b43]">
+                    {getResultIcon(item.type)}
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-flex rounded-full bg-[#f5ead6] px-2.5 py-1 text-[10px] font-semibold text-[#926b32]">
+                      {getTypeLabel(item.type)}
+                    </span>
+
+                    <h3 className="mt-3 break-words font-bold text-[#19352e]">
+                      {getLocalizedName(item)}
+                    </h3>
+
+                    <p className="mt-1 text-sm text-[#78877d]">{getLocalizedSubtitle(item)}</p>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/${item.href}`}
+                  className="mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#eff2ec] text-sm font-semibold text-[#315b43] transition hover:bg-[#e5ebdf]"
+                >
+                  {t('exploreSection')}
+                  <ArrowUpRight size={16} />
+                </Link>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-3xl border border-dashed border-[#d9ded3] bg-white px-5 py-14 text-center">
+            <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-[#eff2ec] text-[#64816e]">
+              <Search size={28} />
+            </span>
+
+            <h3 className="mt-5 text-xl font-bold text-[#19352e]">
+              {query ? t('noResults') : t('emptyTitle')}
+            </h3>
+
+            <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[#78877d]">
+              {query ? t('tryAgain') : t('emptyDescription')}
+            </p>
+
+            <Link
+              href="/"
+              className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#153c32] px-6 text-sm font-semibold text-white transition hover:bg-[#245344]"
+            >
+              <ArrowLeft size={16} />
+              {t('backHome')}
+            </Link>
+          </div>
+        )}
+      </section>
+
+      {/* DATA NOTICE */}
+      <section className="section-container mt-5">
+        <div className="flex items-start gap-3 rounded-2xl bg-[#edf1e9] p-4">
+          <Search size={19} className="mt-0.5 shrink-0 text-[#315b43]" />
+
+          <p className="text-xs leading-6 text-[#64766a]">{t('dictionaryNotice')}</p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export default function SearchPage({ params, searchParams }: SearchPageProps) {
+  return (
+    <Suspense fallback={<SearchPageFallback />}>
+      <SearchResults params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
