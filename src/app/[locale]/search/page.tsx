@@ -19,7 +19,7 @@ import FoodSearch from '@/features/search/FoodSearch';
 
 import { parseNaturalLanguageQuery } from '@/features/search/search-utils';
 
-import type { SearchItem, SearchItemType } from '@/features/search/search-data';
+import { SEARCH_ITEMS, type SearchItem, type SearchItemType } from '@/features/search/search-data';
 
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
 
@@ -39,6 +39,16 @@ type SearchResultGroup = {
   title: string;
   items: SearchItem[];
 };
+
+/**
+ * Popular fallback searches shown when no results are found.
+ * These IDs refer to existing food records in SEARCH_ITEMS.
+ */
+const FALLBACK_SEARCH_IDS = ['kacchi-biryani', 'fuchka', 'burger', 'kala-bhuna'] as const;
+
+const FALLBACK_SEARCH_ITEMS: SearchItem[] = FALLBACK_SEARCH_IDS.map(id =>
+  SEARCH_ITEMS.find(item => item.id === id),
+).filter((item): item is SearchItem => item !== undefined);
 
 function SearchPageFallback() {
   return (
@@ -267,7 +277,7 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
               {/* DETECTED LOCATIONS */}
               {parsedQuery.locations.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-bold text-[#68776e]">{t('detectedLocations')}</p>
+                  <p className="mb-2 text-xs font-bold text-[#68776e']">{t('detectedLocations')}</p>
 
                   <div className="flex flex-wrap gap-2">
                     {renderDetectedItems(parsedQuery.locations)}
@@ -417,9 +427,33 @@ async function SearchResults({ params, searchParams }: SearchPageProps) {
               {query ? t('tryAgain') : t('emptyDescription')}
             </p>
 
+            {/* POPULAR SEARCH SHORTCUTS */}
+            <div className="mx-auto mt-8 max-w-xl">
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-[#a27a3e]">
+                {t('popular')}
+              </p>
+
+              <div className="flex flex-wrap justify-center gap-2">
+                {FALLBACK_SEARCH_ITEMS.map(item => {
+                  const searchTerm = getLocalizedName(item);
+
+                  return (
+                    <Link
+                      key={item.id}
+                      href={`/search?q=${encodeURIComponent(searchTerm)}`}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e5d5b7] bg-[#fffaf0] px-4 py-2 text-sm font-semibold text-[#806b4d] transition hover:border-[#d8b16e] hover:bg-[#f8efdF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a27a3e]"
+                    >
+                      {searchTerm}
+                      <ArrowUpRight size={14} />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
             <Link
               href="/"
-              className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#153c32] px-6 text-sm font-semibold text-white transition hover:bg-[#245344]"
+              className="mt-8 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#153c32] px-6 text-sm font-semibold text-white transition hover:bg-[#245344]"
             >
               <ArrowLeft size={16} />
               {t('backHome')}
